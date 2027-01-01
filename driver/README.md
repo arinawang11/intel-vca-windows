@@ -222,7 +222,7 @@ GPIO 读数：VCA1 node0/node1 读 `0x00000FFF`，VCA2 写默认值后读 `0x000
 | `Interrupt.c` | DBIC 中断 ack + DPC 唤醒用户态 |
 | `Ioctl.c` | 10 个 IOCTL 的实现 |
 | `Reset.c` | GPIO 低有效脉冲、复位去抖、电源键 |
-| `vcawf.inf` | 绑定 13 个 PCI 功能（含 `2952` DMA 与 `10B5:8749/8717` 交换端口） |
+| `vcawf.inf` | 只绑定 VCA 节点端点与 PLX DMA（已移除 `10B5:8749/8717` 桥功能） |
 | `vcawf.vcxproj` | WDK 工程 |
 
 ## 许可
