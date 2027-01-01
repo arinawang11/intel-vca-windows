@@ -1,0 +1,33 @@
+- [VCA2 RID LUT 与 PCIe 拓扑](vca2-rid-lut-topology.md) — BAR2 全 FF 的真因：硬编码 root port 总线号，需按 0x3EC90 重算为 0x17010101
+- [VCA2 vop TX 泄漏卡死](vca2-vop-tx-wedge.md) — 宿主复位 slot 撞上在途帧会让节点 TX 永久卡死（-19 ENODEV）；只能重启节点，且冷启动前必须 `--clear` 清 DP
+- [VCA2 重建 vop.ko 的 PLT32 陷阱](vca2-vop-ko-plt32.md) — 本机 binutils 发的 PLT32 被 4.14.20 加载器拒绝，必须后处理成 PC32
+- [VCA2 卡上没有 SSD](vca2-no-card-ssd.md) — 只有 16MB SPI flash，OS 走 leverage boot 进 RAMDisk；扩展存储要在宿主侧加块设备
+- [VCA2 vcablk 队头阻塞](vca2-vcablk-adddisk-blocking.md) — guest 单 work item 串行处理命令，add_disk 卡住后续 CREATE；宿主等 ack 时必须继续服务已启用的盘
+- [VCA2 debugfs 注入与日志回放](vca2-debugfs-journal-replay.md) — 注入前必须 e2fsck -fy 回放日志，否则挂载回放丢新 inode，systemd 报 Structure needs cleaning
+- [VCA2 电源 GPIO 只在 function0](vca2-power-gpio-function0.md) — 电源位/CARD_RESET 在 BAR0+0x624 卡级块，经 DEV_2956 读 0 会让 vca_pulse 中止
+- [VCA2 块后端 fetch 死循环](vca2-blk-fetch-deadlock.md) — destroy 后旧页 ring 全 FF，last_add=0xFFFF 越界使 fetch 永不返回，后端 100% CPU 且看不到 OS 页
+- [VCA2 6.8 块设备 minors 陷阱](vca2-blk-minors-6.8.md) — blk_mq_alloc_disk 不设 minors，device_add_disk 静默 -EINVAL，盘不注册零 I/O
+- [VCA2 后端二进制部署](vca2-blk-backend-deploy.md) — be_blk.cmd 跑 C:\vca_p2\vca_blkboot.exe，重编后必须覆盖并比对 SHA256
+- [VCA2 guest 必须关 IOMMU](vca2-guest-iommu-off.md) — 不加 intel_iommu=off 时 vop 的 DMA 被 DMAR 拒绝，eth0 永不出现
+- [VCA2 guest 诊断服务](vca2-guest-diag-service.md) — 无网络无串口时用 systemd oneshot 写 /var/log，宿主 debugfs 直读
+- [VCA2 宿主已启用 Hyper-V/WSL2](vca2-hypervisor-iommu-active.md) — HypervisorPresent 变 True，"VT-d 不在链路中"的旧结论失效，DMA 现经 root hypervisor DMAR
+- [VCA2 RX 环描述符泄漏](vca2-rx-ring-descriptor-leak.md) — desc_inflight 只增不减，投递 512 次后永久失败；判据是 rx 计数是否还涨，不是进程时长
+- [VCA2 节点镜像没有 sshd](vca2-node-image-no-sshd.md) — 三个镜像均无 sshd/ssh.service，只有客户端 ssh_config；"可 ssh"必须先改镜像
+- [VCA2 镜像的 ESP 布局与 IOMMU 参数](vca2-esp-never-had-iommu-off.md) — 活跃 mint22b.vcad 的 p1 ESP 已带 intel_iommu=off；C:\vca_p2\esp*.img 是过时备份，别用来判断现状
+- [VCA2 ping/SSH/外网已打通](vca2-ping-ssh-works.md) — 关键是 `--tap` 经 Wintun 桥进 Windows 栈 + 必须 `vca_tap_configure` 配 10.0.2.2/24 + 开转发和 NAT
+- [VCA2 node_up 的十进制 A-LUT 陷阱](vca2-node-up-alut-decimal-trap.md) — `set /a` 输出十进制被 vca_regw 按 16 进制读，A-LUT 静默未使能，伪装成 node1 硬件故障
+- [VCA2 宿主 NMI 蓝屏 0x80](vca2-nmi-bugcheck-80.md) — 0x4F4454/'TDO' 四连发，CPER 无 BDF 即平台侧；顺带修正 whea_decode.ps1 偏移
+- [VCA1 节点 MMIO 窗口映射](vca1-node-window-mapping.md) — node0/node1 共用 BAR0=0xe1400000，node2 的 BAR0=0；0x624 是绝对偏移的卡级 GPIO
+- [VCA1 跳线短接造成的假死亡](vca1-jumper-short-fake-death.md) — node0/1 "固件从未运行"是跳线碰撞短接，分离后三节点全活；先问物理状态再动寄存器
+- [VCA1 LBP 握手的 slot id 陷阱](vca1-lbp-handshake-slot-id.md) — SPAD[3] 是四字段联合体，但 slot=0 也能握手成功（旧结论已推翻）
+- [VCA1 SPAD[5] 是 GOLD 标志不是 DDR](vca1-spad5-is-gold-flag-not-ddr.md) — 0.4 协议起 bit0=GOLD_IMAGE，"DDR 1 MB" 是误读，且握手第 4 步会覆盖它
+- [VCA1 两个 UP 标志撞名](vca1-netdev-flag-collision.md) — i7_UP 是 bit0、NET_DEV_UP 是 bit10，`status` 都印 "UP"，判启动要看原始 SPAD[2]
+- [VCA1 GPIO 所有位都可写](vca1-gpio-writable-all-bits.md) — "不可写"是 PowerShell 把 0x624 编组成十进制 "1572" 的假象，十六进制参数必须传字符串
+- [VCA1 链路寄存器与判活](vca1-node0-link-width-zero.md) — 读 `0x3F078`/`0x3D078`（不是 `0x3E078`）；`0x00010000`=gen1 x0 是真 LINK DOWN；VCA2 不是健康对照
+- [VCA1 node0 固件不启动](vca1-node0-firmware-never-starts.md) — 17 项主机侧手段全无效，链路停在 gen1 x0；DIMM 槽位/AUX 供电是唯一未排除层
+- [VCA1 node0 已被证明不执行代码](vca1-node0-proven-dead.md) — SPAD[2] 哨兵写后可任意回读不被改写，PCI 栈实测 Gen1 x0；绝对偏移 0x78 不是链路判据
+- [VCA1 复位必须用 VV 语义](vca1-vv-vs-mv-reset-must-differ.md) — VV 没有电源按钮和 BIOS 恢复线，node_up 的 5208ms 脉冲用错了位；VV 只认 24ms `IOCTL_VCA_RESET_NODE`
+- [SPAD[2] 位定义之前记错了](vca1-spad2-bit-layout-wrong.md) — 低 24 位是 i7_ready 状态位、高 8 位是协议版本；0x04000001 只代表 i7 上电，不是健康
+- [整机没有健康参照卡](vca-whole-machine-no-healthy-reference.md) — 6 个端点只有 VCA1 node2 活着（gen3 x4），VCA2 三个全死，"照 VCA2 修 VCA1"不成立
+- [VCA1 ramdisk 引导通路已打通](vca1-ramdisk-path-works.md) — 0.4 协议走 MAP_RAMDISK→imgpush→BOOT_RAMDISK；BAR2 全 FF 是 imgpush 窗口偏移算错，不是硬件
+- [VCA1 BOOT_RAMDISK 是单向的](vca1-boot-ramdisk-is-one-way.md) — 发一次就永久卡 BOOTING 且不响应命令，只能物理断电；ramdisk 里必须放完整 OS 镜像不是 initramfs

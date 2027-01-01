@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Minimal WDK project for vcawf.sys.
+
+  Requires the Windows Driver Kit (Windows SDK 10.0.26100 + WDK 10.0.26100).
+  If MSBuild rejects this file, generate an empty "Kernel Mode Driver (KMDF)"
+  project from the WDK template and add the .c/.h files listed below - the
+  project settings are the same.
+-->
+<Project DefaultTargets="Build" ToolsVersion="Current"
+         xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{61d9e2b4-2a77-4b8c-8f31-9d5c0e7a1b42}</ProjectGuid>
+    <RootNamespace>vcawf</RootNamespace>
+    <MinimumVisualStudioVersion>17.0</MinimumVisualStudioVersion>
+    <TargetVersion>Windows10</TargetVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Driver</ConfigurationType>
+    <DriverType>KMDF</DriverType>
+    <DriverTargetPlatform>Desktop</DriverTargetPlatform>
+    <PlatformToolset>WindowsKernelModeDriver10.0</PlatformToolset>
+    <TargetVersion>Windows10</TargetVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <!--
+    The WDK toolset defaults Driver_SpectreMitigation to "Spectre" and copies
+    it into SpectreMitigation, which trips MSB8040 unless the VC Spectre
+    libraries are installed.  This is a demo driver, so opt out.  Must come
+    after Microsoft.Cpp.props: the toolset sets these there.
+  -->
+  <PropertyGroup>
+    <Driver_SpectreMitigation>false</Driver_SpectreMitigation>
+    <SpectreMitigation>false</SpectreMitigation>
+  </PropertyGroup>
+
+  <!--
+    The WindowsKernelModeDriver10.0 toolset imports the WDK props itself
+    (Toolset.props).  The old "$(WDKContentRoot)\build\
+    WindowsKernelModeDriver.props" shim no longer exists in WDK 26100.
+  -->
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props"
+            Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')"
+            Label="LocalAppDataPlatform" />
+  </ImportGroup>
+
+  <PropertyGroup>
+    <OutDir>$(ProjectDir)bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
+    <TargetName>vcawf</TargetName>
+    <Inf2CatUseLocalTime>true</Inf2CatUseLocalTime>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <!-- _KERNEL_MODE is predefined by the WDK props; redefining it warns C4117. -->
+      <PreprocessorDefinitions>%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <!-- No VC Spectre-mitigated libs installed; demo driver, not shipping. -->
+      <SpectreMitigation>false</SpectreMitigation>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <!-- x64 props omit this; only the arm64 variants default it to sha256. -->
+    <DriverSign>
+      <FileDigestAlgorithm>sha256</FileDigestAlgorithm>
+    </DriverSign>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClCompile Include="Driver.c" />
+    <ClCompile Include="Alut.c" />
+    <ClCompile Include="Device.c" />
+    <ClCompile Include="Ioctl.c" />
+    <ClCompile Include="Interrupt.c" />
+    <ClCompile Include="Reset.c" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClInclude Include="Device.h" />
+    <ClInclude Include="Public.h" />
+    <ClInclude Include="VcaHw.h" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Inf Include="vcawf.inf" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+
+  <!--
+    WDK builds stage the driver package into $(OutDir)$(ProjectName)\ and run
+    inf2cat there.  A single-project (no package project) build only adds the
+    INF to FilesToPackage, so the .sys never reaches the staging directory and
+    inf2cat fails with "vcawf.sys ... is missing".  Add the linker output.
+  -->
+  <Target Name="VcawfAddBinaryToPackage" BeforeTargets="GetPackageFiles">
+    <ItemGroup>
+      <FilesToPackage Include="$(OutDir)$(TargetName).sys" />
+    </ItemGroup>
+  </Target>
+
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+
+</Project>

@@ -1,0 +1,134 @@
+﻿;;; vcawf.inf - Intel VCA 2 host driver for Windows
+;;;
+;;; Binds every PCI function that belongs to the card:
+;;;   0x2953        card upstream (GPIO reset block is global to the switch)
+;;;   0x2952        DMA function (BAR0 8K), also 10B5:87D0/87E0
+;;;   0x2954..2957  node endpoints (Xeon E3 functions)
+;;;   0x2958..295A  switch ports facing the nodes
+;;;   0x2950        bridge
+;;;   10B5:8749/8717  PLX-branded switch upstream ports
+;;;   10B5:87A0..B1   PLX switch ports (EEPROMs that do not identify as VCA)
+;;;
+;;; License: GPL-2.0-only
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=VcaDevices
+ClassGuid={491E6334-B3DB-4FBD-AD67-F0E2592C4E6A}
+Provider=%ProviderName%
+CatalogFile=vcawf.cat
+DriverVer=11/15/2026,0.14.0.0
+PnpLockdown=1
+
+;; Custom device class so all VCA functions group under their own node in
+;; Device Manager instead of drowning in "System devices".
+[ClassInstall32]
+AddReg=VcaClassReg
+
+[VcaClassReg]
+HKR,,,,%ClassName%
+HKR,,Icon,,-5
+
+[DestinationDirs]
+DefaultDestDir=12
+VcaWf_CopyFiles=12
+
+[SourceDisksNames]
+1=%DiskName%,,,""
+
+[SourceDisksFiles]
+vcawf.sys=1,,
+
+[Manufacturer]
+%ManufacturerName%=VcaWf,NTamd64
+
+[VcaWf.NTamd64]
+;; Card-specific rows first.  The PCI bus driver reports hardware IDs with
+;; the subsystem ID in front of the plain ID, and INF matching picks the
+;; most specific row, so these win over the wildcard fallbacks below.
+;; SUBSYS_10028086 = VCA1 card, SUBSYS_10048086 = VCA2 card.
+%Vca1Node0Name%=VcaWf_Install, PCI\VEN_8086&DEV_2954&SUBSYS_10028086
+%Vca1Node1Name%=VcaWf_Install, PCI\VEN_8086&DEV_2955&SUBSYS_10028086
+%Vca1Node2Name%=VcaWf_Install, PCI\VEN_8086&DEV_2956&SUBSYS_10028086
+%Vca2Node0Name%=VcaWf_Install, PCI\VEN_8086&DEV_2954&SUBSYS_10048086
+%Vca2Node1Name%=VcaWf_Install, PCI\VEN_8086&DEV_2955&SUBSYS_10048086
+%Vca2Node2Name%=VcaWf_Install, PCI\VEN_8086&DEV_2956&SUBSYS_10048086
+%VcaUpstreamName%=VcaWf_Install, PCI\VEN_8086&DEV_2953&SUBSYS_10028086
+%VcaUpstreamName%=VcaWf_Install, PCI\VEN_8086&DEV_2953&SUBSYS_10048086
+%VcaBridgeName%=VcaWf_Install, PCI\VEN_8086&DEV_2950&SUBSYS_10028086
+%VcaBridgeName%=VcaWf_Install, PCI\VEN_8086&DEV_2950&SUBSYS_10048086
+%VcaDmaName%=VcaWf_Install, PCI\VEN_8086&DEV_2952&SUBSYS_10028086
+%VcaDmaName%=VcaWf_Install, PCI\VEN_8086&DEV_2952&SUBSYS_10048086
+;; PLX-branded DMA endpoints (real PCIe endpoints, safe to bind).
+%VcaDmaPlxName%=VcaWf_Install, PCI\VEN_10B5&DEV_87D0
+%VcaDmaPlxName%=VcaWf_Install, PCI\VEN_10B5&DEV_87E0
+;; Wildcard fallbacks for functions without a programmed subsystem ID.
+%DeviceName%=VcaWf_Install, PCI\VEN_8086&DEV_2950
+%DeviceName%=VcaWf_Install, PCI\VEN_8086&DEV_2952
+%DeviceName%=VcaWf_Install, PCI\VEN_8086&DEV_2953
+%DeviceName%=VcaWf_Install, PCI\VEN_8086&DEV_2954
+%DeviceName%=VcaWf_Install, PCI\VEN_8086&DEV_2955
+%DeviceName%=VcaWf_Install, PCI\VEN_8086&DEV_2956
+%DeviceName%=VcaWf_Install, PCI\VEN_8086&DEV_2957
+%DeviceName%=VcaWf_Install, PCI\VEN_8086&DEV_2958
+%DeviceName%=VcaWf_Install, PCI\VEN_8086&DEV_2959
+%DeviceName%=VcaWf_Install, PCI\VEN_8086&DEV_295A
+;; --- PLX switch functions are PCI-to-PCI bridges: do NOT bind them ------
+;;
+;; The hardware guide dumps every switch port as a PCI bridge
+;; (vca2-hardware-user-guide.txt:1059 upstream "PCI bridge ... 8749",
+;; :1584 ":08.0 PCI bridge ... 8749" for a downstream port).  A PLX port
+;; that has not had a VCA EEPROM programmed keeps the chip's default ID
+;; 0x8749; the VCA EEPROM programmed ones report 0x87A0/0x87A1/0x87B0/
+;; 0x87B1 (plx_main.c:51-55).  0x8717 is a further switch port.
+;;
+;; Binding any of them to this function driver makes Windows stop treating
+;; the device as a bridge, so it no longer forwards configuration cycles
+;; and its entire downstream tree silently disappears.  Measured on
+;; 2026-11-07: 10B5:8749 was bound to vcawf and the second card's three
+;; node endpoints never enumerated; the other card's 8733 was left to
+;; pci.sys and its whole tree came up fine.  Linux never binds 82:00.0
+;; either - spec/01-plx87xx.md:79, its BAR0 is held by pcieport.
+;;
+;; Only the DMA functions are real PCIe endpoints here.  Their rows live at
+;; the top of this section (%VcaDmaPlxName%).
+
+[VcaWf_Install.NT]
+CopyFiles=VcaWf_CopyFiles
+
+[VcaWf_Install.NT.Services]
+AddService=vcawf,0x00000002,VcaWf_Service
+
+[VcaWf_Install.NT.Wdf]
+KmdfService=vcawf,VcaWf_Kmdf
+
+[VcaWf_CopyFiles]
+vcawf.sys
+
+[VcaWf_Service]
+DisplayName=%ServiceName%
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\vcawf.sys
+
+[VcaWf_Kmdf]
+KmdfLibraryVersion=1.15
+
+[Strings]
+ProviderName="VCA on Windows Project"
+ManufacturerName="VCA on Windows Project"
+ClassName="Visual Compute Accelerator"
+DeviceName="Intel Visual Compute Accelerator"
+ServiceName="VCA2 Host Driver"
+DiskName="VCA2 Host Driver Installation Disk"
+Vca1Node0Name="Intel VCA1 Node 0"
+Vca1Node1Name="Intel VCA1 Node 1"
+Vca1Node2Name="Intel VCA1 Node 2"
+Vca2Node0Name="Intel VCA2 Node 0"
+Vca2Node1Name="Intel VCA2 Node 1"
+Vca2Node2Name="Intel VCA2 Node 2"
+VcaUpstreamName="Intel VCA Card Upstream"
+VcaBridgeName="Intel VCA Bridge Function"
+VcaDmaName="Intel VCA DMA Function"
+VcaDmaPlxName="Intel VCA DMA Function (PLX)"

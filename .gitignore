@@ -1,0 +1,18 @@
+# Windows WDK / MSVC build artifacts
+driver/bin/
+driver/obj/
+driver/x64/
+engine/build/
+*.sys
+*.cat
+*.cer
+*.pdb
+*.obj
+*.exe
+*.dll
+*.lib
+*.exp
+*.ilk
+*.tlog
+*.log
+.vs/
